@@ -1,0 +1,23 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Créer la release
+        run: |
+          gh repo clone "$GITHUB_REPOSITORY" depot -- --depth 1 --branch "$TAG"
+          cd depot
+          version="${TAG#v}"
+          test "$(jq -r .version version.json)" = "$version"
+          awk -v titre="## $version" '$0 == titre {on = 1; next} /^## / {on = 0} on' NOUVEAUTES.md > ../notes.md
+          grep -q '[^[:space:]]' ../notes.md
+          printf '\n**Pour installer :** télécharge `Compendium.exe` ci-dessous et double-clique dessus. Si tu as déjà Compendium, il se met à jour tout seul.\n\n<sub>SHA-256 : `%s`</sub>\n' "$(sha256sum Compendium.exe | cut -d' ' -f1)" >> ../notes.md
+          gh release create "$TAG" Compendium.exe --title "Compendium $version" --notes-file ../notes.md --verify-tag --latest
